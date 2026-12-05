@@ -14,13 +14,13 @@ const zeroColor=[243,248,248], missingColor=[197,210,214];
 function legend(palette){
 el("legend").replaceChildren(...palette.labels.concat(["零值","缺失"]).map((label,i)=>{
   const span=document.createElement("span"), swatch=document.createElement("i");
-  swatch.style.background=`rgb(${i<6?palette.colors[i]:i===6?zeroColor:missingColor})`;
+  swatch.style.background=i===6?"transparent":`rgb(${i<6?palette.colors[i]:missingColor})`;
   span.append(swatch, label); return span;
 }));
 }
 legend(annual);
 let zoom=1, dx=0, dy=0, grids, shownYear, pending=0, playing=false, series, drag;
-let baselineGrid, shownBaseline, selected=-1;
+let baselineGrid, queryBaselineGrid, queryBaselineYear, shownBaseline, selected=-1;
 const cache = new Map();
 const A1=1.340264,A2=-.081106,A3=.000893,A4=.003796,M=Math.sqrt(3)/2;
 const theta=lat=>Math.asin(M*Math.sin(lat*rad));
@@ -28,6 +28,30 @@ const py=t=>t*(A1+A2*t*t+t**6*(A3+A4*t*t));
 const derivative=t=>A1+3*A2*t*t+t**6*(7*A3+9*A4*t*t);
 const slope=t=>Math.cos(t)*rad/(M*derivative(t));
 const maxY=py(theta(90)), mapScale=Math.min((W-24)/(360*slope(0)),(H-20)/(2*maxY));
+let coastPath,landPath,lakePath,riverPath;
+const overlay=document.createElement("canvas");
+overlay.width=W;overlay.height=H;
+const overlayContext=overlay.getContext("2d");
+function makeCoastPath(features){
+  const path=new Path2D();
+  for(const {geometry} of features){
+    const polygon=geometry.type==="Polygon"||geometry.type==="MultiPolygon";
+    const lines=geometry.type==="LineString"?[geometry.coordinates]:
+      geometry.type==="MultiPolygon"?geometry.coordinates.flat():
+      ["MultiLineString","Polygon"].includes(geometry.type)?geometry.coordinates:[];
+    for(const line of lines){
+      let previous;
+      for(const [lon,lat] of line){
+        const t=theta(lat),x=mapScale*slope(t)*lon,y=-mapScale*py(t);
+        if(previous===undefined||Math.abs(lon-previous)>180)path.moveTo(x,y);
+        else path.lineTo(x,y);
+        previous=lon;
+      }
+      if(polygon)path.closePath();
+    }
+  }
+  return path;
+}
 function row(y){
   const target=(H/2+dy-y)/(zoom*mapScale);
   if(Math.abs(target)>maxY)return null;
@@ -57,13 +81,30 @@ function value(i,grid=grids){
 function updateQuery(){
   if(selected<0){el("query").textContent="点击格网锁定位置，切换年份可查看同一位置的变化。";return;}
   const display=v=>Number.isFinite(v)?v.toLocaleString("zh-CN",{maximumSignificantDigits:7}):"缺失";
-  const current=value(selected), previous=value(selected,baselineGrid);
+  const current=value(selected), previous=value(selected,queryBaselineGrid);
   const lon=(-179.75+(selected%720)*.5).toFixed(2), lat=(88.25-Math.floor(selected/720)*.5).toFixed(2);
-  const comparison=shownBaseline===null?"":` · ${shownBaseline} 年 ${display(previous)} · 差值 ${display(current-previous)}`;
+  const comparison=queryBaselineGrid?` · ${queryBaselineYear} 年 ${display(previous)} · 差值 ${display(current-previous)}`:"";
   el("query").textContent=`格心 ${lon}°, ${lat}° · ${shownYear} 年 ${display(current)}${comparison} kg N₂O-N/年/格`;
+}
+function displayColor(i){
+  const current=value(i), v=baselineGrid?current-value(i,baselineGrid):current;
+  return !Number.isFinite(v)?missingColor:v===0?zeroColor:baselineGrid
+    ? difference.colors[v<=-1000?0:v<=-100?1:v<0?2:v<100?3:v<1000?4:5]
+    : annual.colors[v<0?0:v<10?1:v<100?2:v<1000?3:v<10000?4:5];
+}
+function blendNeighbors(lon,lat,center){
+  const gx=(lon+180)*2-.5,gy=(88.5-lat)*2-.5;
+  const x=Math.floor(gx),y=Math.floor(gy),u=gx-x,v=gy-y;
+  if(x<0||x>=719||y<0||y>=353)return center;
+  const top=y*720+x;
+  const a=displayColor(top),b=displayColor(top+1),c=displayColor(top+720),d=displayColor(top+721);
+  if([a,b,c,d].some(color=>color===zeroColor||color===missingColor))return center;
+  return center.map((_,k)=>(1-v)*((1-u)*a[k]+u*b[k])+v*((1-u)*c[k]+u*d[k]));
 }
 function draw(){
   const frame=ctx.createImageData(W,H);
+  const soften=el("renderStyle").value==="soft"&&zoom>1;
+  const alpha=Math.round(255*(1-Number(el("opacity").value)/100));
   for(let y=0;y<H;y++){
     const r=row(y+.5);
     if(!r)continue;
@@ -71,16 +112,21 @@ function draw(){
     for(let x=0;x<W;x++){
       const lon=(x+.5-W/2-dx)/scale;
       if(Math.abs(lon)>180) continue;
-      const i=index(lon,lat), current=value(i);
-      const v=baselineGrid?current-value(i,baselineGrid):current;
-      const c=!Number.isFinite(v)?missingColor:v===0?zeroColor:baselineGrid
-        ? difference.colors[v<=-1000?0:v<=-100?1:v<0?2:v<100?3:v<1000?4:5]
-        : annual.colors[v<0?0:v<10?1:v<100?2:v<1000?3:v<10000?4:5];
+      const original=displayColor(index(lon,lat));
+      const c=soften&&original!==missingColor&&original!==zeroColor?blendNeighbors(lon,lat,original):original;
       const p=(y*W+x)*4;
-      frame.data[p]=c[0]; frame.data[p+1]=c[1]; frame.data[p+2]=c[2]; frame.data[p+3]=255;
+      frame.data[p]=c[0]; frame.data[p+1]=c[1]; frame.data[p+2]=c[2]; frame.data[p+3]=original===zeroColor?0:alpha;
     }
   }
-  ctx.putImageData(frame,0,0);
+  ctx.clearRect(0,0,W,H);
+  if(el("coast").checked){
+    ctx.save();ctx.translate(W/2+dx,H/2+dy);ctx.scale(zoom,zoom);
+    if(landPath){ctx.fillStyle="#f7f3e6";ctx.fill(landPath,"evenodd");}
+    if(lakePath){ctx.fillStyle="#b8dce8";ctx.fill(lakePath,"evenodd");}
+    ctx.restore();
+  }
+  overlayContext.putImageData(frame,0,0);
+  ctx.drawImage(overlay,0,0);
   if(el("graticule").checked){
   ctx.strokeStyle="#365a6926"; ctx.lineWidth=1;
   for(let lon=-180;lon<=180;lon+=30){
@@ -95,6 +141,16 @@ function draw(){
     const [left,y]=project(-180,lat),[right]=project(180,lat);
     ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();
   }
+  }
+  if(coastPath&&el("coast").checked){
+    ctx.save();
+    ctx.translate(W/2+dx,H/2+dy);ctx.scale(zoom,zoom);
+    ctx.strokeStyle="#314c57";ctx.lineWidth=.8/zoom;ctx.lineJoin="round";
+    ctx.stroke(coastPath);ctx.restore();
+  }
+  if(riverPath&&el("coast").checked&&zoom>=2){
+    ctx.save();ctx.translate(W/2+dx,H/2+dy);ctx.scale(zoom,zoom);
+    ctx.strokeStyle="#26718d";ctx.lineWidth=1.15/zoom;ctx.stroke(riverPath);ctx.restore();
   }
   if(selected>=0){
     const lat=88.25-Math.floor(selected/720)*.5,lon=-179.75+(selected%720)*.5;
@@ -126,16 +182,18 @@ function chart(){
 async function update(){
   const id=++pending, year=Number(slider.value);
   try{
-    const base=el("mode").value==="difference"?Number(el("baseline").value):null;
+    const referenceYear=Number(el("baseline").value);
+    const base=el("mode").value==="difference"?referenceYear:null;
     const grid=await load(year);
-    const reference=base===null?null:base===year?grid:await load(base);
+    const reference=referenceYear===year?grid:await load(referenceYear);
     if(id!==pending)return;
-    grids=grid;baselineGrid=reference;shownBaseline=base;shownYear=year;
+    grids=grid;queryBaselineGrid=reference;queryBaselineYear=referenceYear;
+    baselineGrid=base===null?null:reference;shownBaseline=base;shownYear=year;
     el("mapTitle").textContent=base===null?"年度净通量":"净通量变化";
     el("legendNote").textContent=base===null?"kg N₂O-N/年/格 · 正值排放，负值吸收":
       "kg N₂O-N/年/格 · 当年减基准年；正值为净通量上升，负值为下降";
     el("yearLabel").textContent=base===null?year:`${year} 年相对 ${base} 年`;
-    legend(reference?difference:annual);updateQuery();
+    legend(base===null?annual:difference);updateQuery();
     document.querySelectorAll("[data-year]").forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.year)===year));
     updateScenes();
     draw();chart();
@@ -175,6 +233,15 @@ function scale(f){const next=Math.max(1,Math.min(12,zoom*f));dx*=next/zoom;dy*=n
 document.querySelectorAll("[data-zoom]").forEach(b=>b.onclick=()=>scale(+b.dataset.zoom));
 el("reset").onclick=()=>{zoom=1;dx=dy=0;el("region").value="world";draw();};
 el("graticule").onchange=draw;
+el("renderStyle").onchange=()=>{
+  el("renderNote").textContent=el("renderStyle").value==="soft"
+    ?"柔化只混合邻格颜色。精确分级请切换原始格网。":"显示 0.5° 格网的原始分级；查询始终读取原值。";
+  draw();
+};
+el("coast").onchange=draw;
+el("opacity").oninput=()=>{
+  el("opacityValue").textContent=el("opacity").value+"%";draw();
+};
 el("region").onchange=()=>{
   if(el("region").value==="world"){el("reset").click();return;}
   const centers={amazon:[-62,-7],congo:[23,-2],eastasia:[110,34],ganges:[89,25]};
@@ -203,3 +270,13 @@ map.onpointerup=e=>{
 };
 fetch("data/series.json").then(r=>{if(!r.ok)throw Error("趋势数据无法读取");return r.json();})
   .then(s=>{series=s;return update();}).catch(e=>{el("query").textContent=e.message;});
+Promise.allSettled(["coastline","land","lakes","rivers_lake_centerlines"].map(async name=>{
+  const r=await fetch(`data/${name}.geojson`);
+  if(!r.ok)throw Error(name);
+  return makeCoastPath((await r.json()).features);
+})).then(results=>{
+  [coastPath,landPath,lakePath,riverPath]=results.map(r=>r.status==="fulfilled"?r.value:null);
+  el("coastStatus").textContent=results.every(r=>r.status==="fulfilled")
+    ?"地理参照：Natural Earth 1:50m":"部分地理参照未加载";
+  if(grids)draw();
+});

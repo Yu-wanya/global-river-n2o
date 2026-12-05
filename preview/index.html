@@ -19,6 +19,8 @@ body{background:#f2f6f5}main{max-width:1440px}header{background:#103d39;color:#f
 <div class="map-caption"><small>Equal Earth 等积投影</small><small>拖动平移 · 点击锁定格网</small></div>
 <div class="bar tools"><label>区域视图 <select id="region"><option value="world">全球</option><option value="amazon">亚马孙地区</option><option value="congo">刚果河地区</option><option value="eastasia">东亚</option><option value="ganges">恒河—布拉马普特拉河地区</option></select></label><button data-zoom="1.25">放大</button><button data-zoom=".8">缩小</button><button id="reset">复位</button><label><input id="graticule" type="checkbox" checked> 经纬网</label></div>
 <output id="query">点击查看原始格网值，拖动平移。</output>
+<div class="bar tools"><label><input id="coast" type="checkbox" checked> 地理参照</label><label for="opacity">专题透明度 <output id="opacityValue" style="display:inline;min-height:0">15%</output></label><input id="opacity" type="range" min="0" max="100" value="15"><small id="detailNote">专题格网为 0.5°；放大可见主要河流。</small><small id="coastStatus" role="status"></small></div>
+<div class="bar tools"><label for="renderStyle">显示方式 <select id="renderStyle"><option value="grid">原始格网</option><option value="soft">柔化预览</option></select></label><small id="renderNote">零值透明；点击原始格网可比较两年数值。</small></div>
 <div id="legend"></div><small id="legendNote">kg N₂O-N/年/格 · 正值排放，负值吸收</small></section>
 <aside><h2>时间与河流类型</h2><small>先选年份和河流类型，再用基准年比较变化。</small>
 <label>河流类型 <select id="kind"><option value="total">全部河流</option><option value="head">源头溪流（1–3 级）</option><option value="high">较大河流（≥4 级）</option></select></label>
