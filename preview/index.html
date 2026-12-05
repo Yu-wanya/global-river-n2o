@@ -1,0 +1,33 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1900—2016 年全球河流 N₂O 排放</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf2f0;color:#173633;font:16px system-ui,sans-serif}main{max-width:1240px;margin:auto;padding:24px}h1{margin:0;font-size:clamp(25px,4vw,42px)}h2{font-size:19px;margin:0 0 12px}p{line-height:1.55}section,aside{background:white;border:1px solid #cddbd5;border-radius:12px;padding:16px}article{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,310px);gap:16px}canvas,svg{width:100%;display:block}canvas{background:#e6eeeb;touch-action:none;cursor:grab;aspect-ratio:2}canvas:active{cursor:grabbing}button,select{font:inherit;padding:6px 9px;border:1px solid #abc1b8;background:white;color:inherit;border-radius:6px}button{cursor:pointer}input{width:100%}.bar{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}small{color:#435e58}output{display:block;min-height:3em}footer{margin-top:16px}#legend{display:flex;flex-wrap:wrap;gap:8px;font-size:14px}i{display:inline-block;width:12px;height:12px;margin-right:4px;border:1px solid #82958f}#trend{cursor:pointer}img{max-width:100%;height:auto}@media(max-width:750px){main{padding:12px}article{grid-template-columns:1fr}}
+header{padding:12px 0 20px}header p{max-width:720px}.kicker{font-size:14px;font-weight:700;color:#217765;letter-spacing:.08em}#comparison{margin:12px 0;padding:12px;background:#edf6f2;border-radius:8px}#comparison select{width:100%;margin-top:6px}#total{font-weight:700}#query{border-left:3px solid #217765;padding-left:10px}#delta{margin:8px 0;color:#435e58}button[aria-pressed=true]{background:#d7efe5;border-color:#217765}
+body{background:#f2f6f5}main{max-width:1440px}header{background:#103d39;color:#fff;padding:26px clamp(16px,4vw,48px);border-radius:16px;margin-bottom:14px}header .kicker,header small{color:#b8e5d8}header p{margin:10px 0}.scenes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}.scenes button{text-align:left;padding:12px 14px;background:white}.scenes button:hover,.scenes button:focus-visible{background:#d7efe5}.scenes small{display:block;margin-top:4px;font-size:14px}.map-stage{border:1px solid #cddbd5;border-radius:10px;overflow:hidden}canvas{background:#cbdedc}#total{font-size:18px}article{grid-template-columns:minmax(0,1fr) minmax(270px,320px)}@media(max-width:750px){article{grid-template-columns:1fr}.scenes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.scenes button[aria-pressed=true]{background:#d7efe5;border-color:#217765;box-shadow:inset 0 -3px #217765}.map-stage canvas{background:#edf4f6}.tools{align-items:center}.tools label{font-size:14px}.tools select{max-width:100%;font-size:14px}.tools input{width:auto}.map-caption{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0 0}.map-caption small{font-size:13px}aside h2+small{display:block;margin-bottom:12px}
+</style>
+<main><header><div class="kicker">现代地图学 · 全球河流专题图</div><h1>全球河流 N₂O 排放时空演变</h1><p>哪些地方的净排放发生了变化？选一个基准年，在地图上比较变化，并点击格网查看它对全球趋势的局部对应。</p><small>1900—2016 · NASA ORNL DAAC · 0.5° 年度模型估算</small></header>
+<nav class="scenes" aria-label="地图探索场景">
+<button data-scene="recent"><strong>排放格局</strong><small>2016 年 · 全部河流</small></button>
+<button data-scene="century"><strong>百年变化</strong><small>2016 年相对 1900 年</small></button>
+<button data-scene="streams"><strong>源头溪流</strong><small>2016 年 · 1–3 级</small></button>
+<button data-scene="large"><strong>较大河流</strong><small>2016 年 · ≥4 级</small></button>
+</nav>
+<article><section><h2><span id="mapTitle">年度净通量</span> · <span id="yearLabel">2016</span></h2>
+<div class="map-stage"><canvas id="map" width="1000" height="500" aria-label="全球河流排放等积专题图"></canvas></div>
+<div class="map-caption"><small>Equal Earth 等积投影</small><small>拖动平移 · 点击锁定格网</small></div>
+<div class="bar tools"><label>区域视图 <select id="region"><option value="world">全球</option><option value="amazon">亚马孙地区</option><option value="congo">刚果河地区</option><option value="eastasia">东亚</option><option value="ganges">恒河—布拉马普特拉河地区</option></select></label><button data-zoom="1.25">放大</button><button data-zoom=".8">缩小</button><button id="reset">复位</button><label><input id="graticule" type="checkbox" checked> 经纬网</label></div>
+<output id="query">点击查看原始格网值，拖动平移。</output>
+<div id="legend"></div><small id="legendNote">kg N₂O-N/年/格 · 正值排放，负值吸收</small></section>
+<aside><h2>时间与河流类型</h2><small>先选年份和河流类型，再用基准年比较变化。</small>
+<label>河流类型 <select id="kind"><option value="total">全部河流</option><option value="head">源头溪流（1–3 级）</option><option value="high">较大河流（≥4 级）</option></select></label>
+<div class="bar"><button id="play">播放</button><button data-year="1900">1900</button><button data-year="1950">1950</button><button data-year="1980">1980</button><button data-year="2016">2016</button></div>
+<label>年份 <input id="year" type="range" min="1900" max="2016" value="2016"></label>
+<div id="comparison"><label>地图表达 <select id="mode"><option value="annual">年度净通量</option><option value="difference">相对基准年的变化</option></select></label>
+<label>基准年份 <select id="baseline"><option>1900</option><option>1950</option><option>1980</option><option>2000</option><option>2016</option></select></label><p id="delta"></p></div>
+<p id="total" aria-live="polite"></p><h2>全球年度净排放量</h2>
+<svg id="trend" viewBox="0 0 300 125" role="img" aria-label="全球年度净排放量，点击选择年份"></svg>
+<small>点击趋势图可以切换年份。</small></aside></article>
+<footer><section><h2>数据与制图说明</h2><p>Equal Earth 等积投影，中央经线 0°。专题格网以原始 WGS84 经纬度索引查询。开发版使用经纬网定位，标准地图原图单独供参考，专题叠图尚待核验。全球总量包含正负通量，直接按原始格网值求和。</p><p><a href="https://doi.org/10.3334/ORNLDAAC/1791">Yao &amp; Tian (2021)，NASA ORNL DAAC</a></p><details><summary>查看标准世界地图原图（GS(2016)2945号）</summary><img loading="lazy" src="data/standard-map.jpg" alt="自然资源部标准世界地图原图"></details></section></footer></main>
+<script src="app.js" defer></script></html>
